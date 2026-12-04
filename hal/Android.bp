@@ -1,0 +1,7 @@
+cc_library_shared {
+    name: "fake_gnss",
+    srcs: ["fake_gnss.cpp"],
+    header_libs: ["libhidlbase"],
+    shared_libs: ["libhidltransport", "libutils", "liblog", "libcutils"],
+    cflags: ["-Wall", "-Wno-unused-parameter"],
+}

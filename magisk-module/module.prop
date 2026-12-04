@@ -1,0 +1,6 @@
+id=fake_gnss_hal
+name=Fake GNSS HAL (L5)
+version=1.0
+versionCode=1
+author=yg
+description=HAL 层伪造定位，启用后真 GPS 失效。config.txt 改坐标后重启生效
