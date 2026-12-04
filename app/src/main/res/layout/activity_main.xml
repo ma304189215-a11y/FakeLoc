@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="FakeLoc 配置"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        android:layout_marginBottom="16dp"/>
+
+    <EditText
+        android:id="@+id/etLat"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="纬度 如 39.9042"
+        android:inputType="numberDecimal" />
+
+    <EditText
+        android:id="@+id/etLon"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="经度 如 116.4074"
+        android:inputType="numberDecimal" />
+
+    <EditText
+        android:id="@+id/etCi"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="基站 CI（目标城市真实值）"
+        android:inputType="number" />
+
+    <EditText
+        android:id="@+id/etTac"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="TAC/LAC（目标城市真实值）"
+        android:inputType="number" />
+
+    <EditText
+        android:id="@+id/etMode"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="模式：static / random / route / circle"
+        android:inputType="text" />
+
+    <Switch
+        android:id="@+id/sw"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="全局启用"
+        android:layout_marginTop="8dp" />
+
+    <Button
+        android:id="@+id/btnSave"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="保存"
+        android:layout_marginTop="16dp" />
+</LinearLayout>

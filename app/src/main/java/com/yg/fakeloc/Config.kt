@@ -1,0 +1,116 @@
+package com.yg.fakeloc
+
+import android.location.Location
+import android.net.wifi.ScanResult
+import android.os.SystemClock
+import android.telephony.CellIdentityLte
+import android.telephony.CellInfoLte
+import android.telephony.CellSignalStrengthLte
+import de.robv.android.xposed.XSharedPreferences
+
+object Config {
+
+    // ---- 配置项（UI 里改，写进 XSharedPreferences）----
+    var enabled = false
+    var lat = 39.9042          // 纬度
+    var lon = 116.4074         // 经度
+    var mode = "static"        // static / random / route / circle
+    var mcc = "460"            // 运营商 MCC
+    var mnc = "00"             // 运营商 MNC
+    var ci = 12345             // 基站 CI
+    var pci = 1                // PCI
+    var tac = 43210            // TAC/LAC
+    var earfcn = 3500          // EARFCN
+    var nci = 123456789L       // 5G NR 时用
+    var wifiCount = 3          // 伪造 WiFi 数量
+
+    // ---- 读取 UI 写入的配置 ----
+    fun reloadPrefs() {
+        val p = XSharedPreferences("com.yg.fakeloc", "fake_loc")
+        p.reload()
+        enabled = p.getBoolean("enabled", false)
+        lat = p.getDouble("lat", lat)
+        lon = p.getDouble("lon", lon)
+        mode = p.getString("mode", mode)!!
+        mcc = p.getString("mcc", mcc)!!
+        mnc = p.getString("mnc", mnc)!!
+        ci = p.getInt("ci", ci)
+        pci = p.getInt("pci", pci)
+        tac = p.getInt("tac", tac)
+        earfcn = p.getInt("earfcn", earfcn)
+        nci = p.getLong("nci", nci)
+        wifiCount = p.getInt("wifiCount", wifiCount)
+    }
+
+    // ---- 伪造定位（供 getCurrentLocation / getLastLocation 用）----
+    fun fakeLocation(provider: String, engine: TrajectoryEngine): Location {
+        val s = engine.step(1.0)
+        return Location(provider).apply {
+            latitude = s[0]
+            longitude = s[1]
+            // GPS 卫星级精度，基站级粗精度——和真实 provider 特征一致
+            accuracy = if (provider == "gps") 4f else 80f
+            speed = s[2].toFloat()
+            bearing = s[3].toFloat()
+            time = System.currentTimeMillis()
+            elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+        }
+    }
+
+    // ---- 伪造 LTE 基站（mcc/mnc/ci/pci/tac 按目标城市真实值填）----
+    fun fakeCellList(): List<CellInfoLte> {
+        val cellInfo = CellInfoLte()
+        val identity = CellIdentityLte()
+        setField(identity, "mMccStr", mcc)
+        setField(identity, "mMncStr", mnc)
+        setField(identity, "mCi", ci)
+        setField(identity, "mPci", pci)
+        setField(identity, "mTac", tac)
+        setField(identity, "mEarfcn", earfcn)
+        setField(identity, "mNci", nci)
+        cellInfo.cellIdentityLte = identity
+        // 信号强度：-85dBm 典型值
+        cellInfo.cellSignalStrength = CellSignalStrengthLte().apply {
+            setField(this, "mRsrp", -85)
+            setField(this, "mRsrq", -10)
+            setField(this, "mRssrp", -85)
+        }
+        return listOf(cellInfo)
+    }
+
+    // ---- 伪造 WiFi 扫描结果（BSSID 的 OUI 前缀查厂商，别乱编）----
+    fun fakeWifiList(): List<ScanResult> {
+        val list = mutableListOf<ScanResult>()
+        repeat(wifiCount.coerceIn(1, 8)) { i ->
+            list.add(
+                ScanResult(
+                    "WiFi-$i",
+                    "AA:BB:CC:DD:EE:${i.toString(16).padStart(2, '0').uppercase()}",
+                    "[WPA2-PSK-CCMP][ESS]",
+                    (-40 - i * 5).toInt(),
+                    5180 + i * 5,
+                    System.currentTimeMillis()
+                )
+            )
+        }
+        return list
+    }
+
+    private fun setField(target: Any, name: String, value: Any?) {
+        try {
+            target.javaClass.getDeclaredField(name).apply {
+                isAccessible = true
+                set(target, value)
+            }
+        } catch (_: NoSuchFieldException) {
+            // API 34 部分字段改名，兜底试 Str 后缀
+            try {
+                target.javaClass.getDeclaredField(name + "Str").apply {
+                    isAccessible = true
+                    set(target, value?.toString())
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+}
