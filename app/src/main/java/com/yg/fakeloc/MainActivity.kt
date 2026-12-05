@@ -29,8 +29,8 @@ class MainActivity : AppCompatActivity() {
             val p = XSharedPreferences(this.packageName, "fake_loc")
             p.edit().apply {
                 putBoolean("enabled", sw.isChecked)
-                putDouble("lat", etLat.text.toString().toDoubleOrNull() ?: Config.lat)
-                putDouble("lon", etLon.text.toString().toDoubleOrNull() ?: Config.lon)
+                putString("lat", etLat.text.toString().ifBlank { Config.lat.toString() })
+                putString("lon", etLon.text.toString().ifBlank { Config.lon.toString() })
                 putString("mode", etMode.text.toString().ifBlank { "static" })
                 putInt("ci", etCi.text.toString().toIntOrNull() ?: Config.ci)
                 putInt("tac", etTac.text.toString().toIntOrNull() ?: Config.tac)

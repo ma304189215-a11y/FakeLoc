@@ -15,6 +15,8 @@ import java.util.concurrent.Executors
 /**
  * FakeLoc Hook —— 五层伪造定位
  * L2：mock 标记抹除 + 基站(getAllCellInfo/getCellLocation) + WiFi(getScanResults)
+ * L2b：抹「模拟位置」设置项（美团众包检测点）
+ * L2c：隐藏 Xposed/root 管理器（美团 FingerprintManager 检测点）
  * L3：GnssStatus 卫星注入 + GnssMeasurement 测量注入 + getCurrentLocation/getLastLocation
  * L4：传感器融合伪造（和伪造轨迹自洽）
  */
@@ -53,7 +55,8 @@ class FakeLocHook : IXposedHookLoadPackage {
             "getInt", android.content.ContentResolver::class.java, String::class.java,
             object : XC_MethodHook() {
                 override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
-                    if ((p.args[1] as? String) == "mock_location") p.result = 0
+                    val key = p.args[1] as? String
+                    if (key == "mock_location") p.result = 0
                 }
             })
 
@@ -65,7 +68,7 @@ class FakeLocHook : IXposedHookLoadPackage {
             "com.topjohnwu.magisk"
         )
         XposedHelpers.findAndHookMethod("android.app.ApplicationPackageManager", cl,
-            "getInstalledPackages", Int::class.javaPrimitive,
+            "getInstalledPackages", int::class.java,
             object : XC_MethodHook() {
                 override fun afterHookedMethod(p: XC_MethodHook.MethodHookParam) {
                     val list = p.result as? List<*> ?: return
@@ -82,7 +85,7 @@ class FakeLocHook : IXposedHookLoadPackage {
                 }
             })
         XposedHelpers.findAndHookMethod("android.app.ApplicationPackageManager", cl,
-            "getInstalledApplications", Int::class.javaPrimitive,
+            "getInstalledApplications", int::class.java,
             object : XC_MethodHook() {
                 override fun afterHookedMethod(p: XC_MethodHook.MethodHookParam) {
                     val list = p.result as? List<*> ?: return
@@ -99,16 +102,17 @@ class FakeLocHook : IXposedHookLoadPackage {
                 }
             })
         XposedHelpers.findAndHookMethod("android.app.ApplicationPackageManager", cl,
-            "getPackageInfo", String::class.java, Int::class.javaPrimitive,
+            "getPackageInfo", String::class.java, int::class.java,
             object : XC_MethodHook() {
                 override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
-                    if (p.args[0] in HIDDEN) {
-                        p.throwException = android.content.pm.PackageManager.NameNotFoundException("not found")
+                    val pkg = p.args[0] as? String
+                    if (pkg != null && pkg in HIDDEN) {
+                        throw android.content.pm.PackageManager.NameNotFoundException("not found")
                     }
                 }
             })
 
-        // ================= L2：伪造基站 ==================        // ================= L2：伪造基站 =================
+        // ================= L2：伪造基站 =================
         XposedHelpers.findAndHookMethod(TelephonyManager::class.java, "getAllCellInfo",
             object : XC_MethodHook() {
                 override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
@@ -223,7 +227,7 @@ class FakeLocHook : IXposedHookLoadPackage {
         XposedHelpers.findAndHookMethod("android.hardware.SystemSensorManager", cl,
             "registerListener",
             "android.hardware.SensorEventListener", Sensor::class.java,
-            Int::class.javaPrimitive, Int::class.javaPrimitive,
+            int::class.java, int::class.java,
             java.util.concurrent.Executor::class.java,
             object : XC_MethodHook() {
                 override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
@@ -232,7 +236,7 @@ class FakeLocHook : IXposedHookLoadPackage {
                     // 只伪造运动相关传感器，其他放行原注册
                     val types = setOf(1, 4, 9, 15, 16)
                     if (sensor.type !in types) return
-                    val rateMs = (p.args[2] / 1000L).coerceIn(5L, 200L).toLong()
+                    val rateMs = (p.args[2] as Int / 1000).coerceIn(5, 200).toLong()
                     Executors.newSingleThreadScheduledExecutor().scheduleAtFixedRate({
                         try {
                             listener.onSensorChanged(FakeData.buildSensorEvent(sensor, engine))

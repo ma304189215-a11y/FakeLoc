@@ -13,7 +13,7 @@ class TrajectoryEngine(private val mode: String) {
     private var baseLon = 116.4074
     private var heading = 0.0
     private var speed = 0.0
-    private var route: List<double[]> = emptyList()
+    private var route: List<DoubleArray> = emptyList()
     private var routeIdx = 0
     private var lastBearing = 0.0
 
@@ -22,7 +22,7 @@ class TrajectoryEngine(private val mode: String) {
         baseLon = lon
     }
 
-    fun setRoute(points: List<double[]>) {
+    fun setRoute(points: List<DoubleArray>) {
         route = points
         routeIdx = 0
     }

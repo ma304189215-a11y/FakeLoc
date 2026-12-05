@@ -5,9 +5,9 @@ import android.hardware.location.GnssMeasurement
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorManager
+import android.location.GnssMeasurementsEvent
 import android.location.GnssStatus
 import android.os.SystemClock
-import java.lang.reflect.Constructor
 import kotlin.math.*
 
 /**
@@ -20,7 +20,6 @@ object FakeData {
 
     // ================= 卫星星座 =================
     fun buildGnssStatus(cl: ClassLoader): Any {
-        // 星座混合，和真实环境一致
         val sats = listOf(
             Triple(24, 1, 1), Triple(25, 1, 1), Triple(30, 1, 1), Triple(31, 1, 1),
             Triple(19, 1, 1), Triple(22, 1, 1),          // GPS x6
@@ -46,12 +45,12 @@ object FakeData {
         // API 31+ 六参构造，旧版五参，反射兜底
         return try {
             GnssStatus::class.java.getConstructor(
-                Int::class.javaPrimitive, IntArray::class.java, FloatArray::class.java,
+                int::class.java, IntArray::class.java, FloatArray::class.java,
                 FloatArray::class.java, FloatArray::class.java, IntArray::class.java
             ).newInstance(n, svFlags, cn0, elev, azim, constel)
         } catch (_: Exception) {
             GnssStatus::class.java.getConstructor(
-                Int::class.javaPrimitive, IntArray::class.java, FloatArray::class.java,
+                int::class.java, IntArray::class.java, FloatArray::class.java,
                 FloatArray::class.java, FloatArray::class.java
             ).newInstance(n, svFlags, cn0, elev, azim)
         }
@@ -72,7 +71,7 @@ object FakeData {
         setField(m, "mAccumulatedDeltaRangeMeters", 0.0)
         setField(m, "mCarrierFrequencyHz", 1575.42e6)
         setField(m, "mMultipathIndicator", 0)
-        setField(m, "mSnr", 38f + Math.random() * 10)
+        setField(m, "mSnr", 38f + Math.random() * 10f)
         setField(m, "mConstellationType", 1)
         setField(m, "mCarrierToNoiseDbHz", 42f)
         setField(m, "mBasebandCn0DbHz", 42f)
@@ -94,43 +93,44 @@ object FakeData {
     private val gravityDevice = floatArrayOf(1.2f, -0.8f, 9.75f)
 
     fun buildSensorEvent(sensor: Sensor, engine: TrajectoryEngine): SensorEvent {
-        val ev = SensorEvent().apply {
-            accuracy = SensorManager.SENSOR_STATUS_ACCURACY_HIGH
-            this.sensor = sensor
-            timestamp = SystemClock.elapsedRealtimeNanos()
-        }
+        val cl = Any::class.java.classLoader
+        val ev = Class.forName("android.hardware.SensorEvent", true, cl)
+            .getDeclaredConstructor().newInstance() as SensorEvent
+        setField(ev, "accuracy", SensorManager.SENSOR_STATUS_ACCURACY_HIGH)
+        setField(ev, "sensor", sensor)
+        setField(ev, "timestamp", SystemClock.elapsedRealtimeNanos())
         when (sensor.type) {
             Sensor.TYPE_ACCELEROMETER -> {
                 // 行走步频分量 2Hz ±0.4 + 轨迹噪声
                 val t = SystemClock.elapsedRealtimeNanos() / 1e9
                 val step = 0.4f * sin(2 * PI * t * 2).toFloat()
-                ev.values = floatArrayOf(
+                setField(ev, "values", floatArrayOf(
                     gravityDevice[0] + step + (Math.random() - 0.5) * 0.15f,
                     gravityDevice[1] + (Math.random() - 0.5) * 0.15f,
                     gravityDevice[2] + step * 0.3f + (Math.random() - 0.5) * 0.15f
-                )
+                ))
             }
             Sensor.TYPE_GYROSCOPE -> {
                 val dh = engine.lastHeadingDelta() * PI / 180
-                ev.values = floatArrayOf(
+                setField(ev, "values", floatArrayOf(
                     (Math.random() - 0.5) * 0.02f,
                     (Math.random() - 0.5) * 0.02f,
                     dh.toFloat() + (Math.random() - 0.5) * 0.02f
-                )
+                ))
             }
             Sensor.TYPE_ROTATION_VECTOR, Sensor.TYPE_GAME_ROTATION_VECTOR -> {
                 // 航向角 → 四元数（绕 Z 轴旋转）
                 val h = engine.currentHeading() * PI / 180
-                ev.values = floatArrayOf(cos(h / 2).toFloat(), 0f, 0f, sin(h / 2).toFloat())
+                setField(ev, "values", floatArrayOf(cos(h / 2).toFloat(), 0f, 0f, sin(h / 2).toFloat()))
             }
             Sensor.TYPE_LINEAR_ACCELERATION -> {
-                ev.values = floatArrayOf(
+                setField(ev, "values", floatArrayOf(
                     (Math.random() - 0.5) * 0.2f,
                     (Math.random() - 0.5) * 0.2f,
                     (Math.random() - 0.5) * 0.2f
-                )
+                ))
             }
-            Sensor.TYPE_GRAVITY -> ev.values = gravityDevice.clone()
+            Sensor.TYPE_GRAVITY -> setField(ev, "values", gravityDevice.clone())
         }
         return ev
     }

@@ -3,9 +3,6 @@ package com.yg.fakeloc
 import android.location.Location
 import android.net.wifi.ScanResult
 import android.os.SystemClock
-import android.telephony.CellIdentityLte
-import android.telephony.CellInfoLte
-import android.telephony.CellSignalStrengthLte
 import de.robv.android.xposed.XSharedPreferences
 
 object Config {
@@ -15,22 +12,22 @@ object Config {
     var lat = 39.9042          // 纬度
     var lon = 116.4074         // 经度
     var mode = "static"        // static / random / route / circle
-    var mcc = "460"            // 运营商 MCC
-    var mnc = "00"             // 运营商 MNC
-    var ci = 12345             // 基站 CI
-    var pci = 1                // PCI
-    var tac = 43210            // TAC/LAC
-    var earfcn = 3500          // EARFCN
-    var nci = 123456789L       // 5G NR 时用
-    var wifiCount = 3          // 伪造 WiFi 数量
+    var mcc = "460"           // 运营商 MCC
+    var mnc = "00"            // 运营商 MNC
+    var ci = 12345            // 基站 CI
+    var pci = 1               // PCI
+    var tac = 43210           // TAC/LAC
+    var earfcn = 3500         // EARFCN
+    var nci = 123456789L      // 5G NR 时用
+    var wifiCount = 3         // 伪造 WiFi 数量
 
     // ---- 读取 UI 写入的配置 ----
     fun reloadPrefs() {
         val p = XSharedPreferences("com.yg.fakeloc", "fake_loc")
         p.reload()
         enabled = p.getBoolean("enabled", false)
-        lat = p.getDouble("lat", lat)
-        lon = p.getDouble("lon", lon)
+        lat = p.getString("lat", lat.toString()).toDouble()
+        lon = p.getString("lon", lon.toString()).toDouble()
         mode = p.getString("mode", mode)!!
         mcc = p.getString("mcc", mcc)!!
         mnc = p.getString("mnc", mnc)!!
@@ -58,9 +55,10 @@ object Config {
     }
 
     // ---- 伪造 LTE 基站（mcc/mnc/ci/pci/tac 按目标城市真实值填）----
-    fun fakeCellList(): List<CellInfoLte> {
-        val cellInfo = CellInfoLte()
-        val identity = CellIdentityLte()
+    fun fakeCellList(): List<Any> {
+        val cl = Any::class.java.classLoader
+        val cellInfo = newInstance(cl, "android.telephony.CellInfoLte")
+        val identity = newInstance(cl, "android.telephony.CellIdentityLte")
         setField(identity, "mMccStr", mcc)
         setField(identity, "mMncStr", mnc)
         setField(identity, "mCi", ci)
@@ -68,13 +66,13 @@ object Config {
         setField(identity, "mTac", tac)
         setField(identity, "mEarfcn", earfcn)
         setField(identity, "mNci", nci)
-        cellInfo.cellIdentityLte = identity
+        setField(cellInfo, "cellIdentityLte", identity)
         // 信号强度：-85dBm 典型值
-        cellInfo.cellSignalStrength = CellSignalStrengthLte().apply {
-            setField(this, "mRsrp", -85)
-            setField(this, "mRsrq", -10)
-            setField(this, "mRssrp", -85)
-        }
+        val signal = newInstance(cl, "android.telephony.CellSignalStrengthLte")
+        setField(signal, "mRsrp", -85)
+        setField(signal, "mRsrq", -10)
+        setField(signal, "mRssrp", -85)
+        setField(cellInfo, "cellSignalStrength", signal)
         return listOf(cellInfo)
     }
 
@@ -96,21 +94,18 @@ object Config {
         return list
     }
 
+    private fun newInstance(cl: ClassLoader, className: String): Any {
+        return Class.forName(className, true, cl)
+            .getDeclaredConstructor().newInstance()
+    }
+
     private fun setField(target: Any, name: String, value: Any?) {
         try {
             target.javaClass.getDeclaredField(name).apply {
                 isAccessible = true
                 set(target, value)
             }
-        } catch (_: NoSuchFieldException) {
-            // API 34 部分字段改名，兜底试 Str 后缀
-            try {
-                target.javaClass.getDeclaredField(name + "Str").apply {
-                    isAccessible = true
-                    set(target, value?.toString())
-                }
-            } catch (_: Exception) {
-            }
+        } catch (_: Exception) {
         }
     }
 }
