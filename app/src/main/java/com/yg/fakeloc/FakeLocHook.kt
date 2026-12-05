@@ -27,6 +27,25 @@ class FakeLocHook : IXposedHookLoadPackage {
                 android.util.Log.i("FakeLoc", "hook skip: " + t.message)
             }
         }
+
+        val sharedEngine = TrajectoryEngine("random").apply {
+            setBase(Config.lat, Config.lon)
+        }
+
+        fun feedFake(listener: Any, provider: String) {
+            try {
+                java.util.concurrent.Executors.newSingleThreadScheduledExecutor()
+                    .scheduleAtFixedRate({
+                        try {
+                            XposedHelpers.callMethod(listener, "onLocationChanged",
+                                Config.fakeLocation(provider, sharedEngine))
+                        } catch (_: Throwable) {
+                        }
+                    }, 1, 2, java.util.concurrent.TimeUnit.SECONDS)
+            } catch (t: Throwable) {
+                android.util.Log.i("FakeLoc", "feedFake fail: " + t.message)
+            }
+        }
     }
 
     override fun handleLoadPackage(lpp: XC_LoadPackage.LoadPackageParam) {
@@ -243,15 +262,16 @@ class FakeLocHook : IXposedHookLoadPackage {
         val locListenerCls = "android.location.LocationListener"
         val ll = try { Class.forName(locListenerCls, false, cl) } catch (_: Exception) { null }
         if (ll != null) {
+            // 注册照常走完，afterHookedMethod 里拿到 listener，定时喂假坐标
             safeHook {
                 XposedHelpers.findAndHookMethod("android.location.LocationManager", cl,
                     "requestLocationUpdates", String::class.java,
                     java.lang.Long::class.java, java.lang.Float::class.java, locListenerCls,
                     object : XC_MethodHook() {
-                        override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
+                        override fun afterHookedMethod(p: XC_MethodHook.MethodHookParam) {
                             val listener = p.args[3]
                             val prov = p.args[0] as? String ?: "gps"
-                            XposedHelpers.callMethod(listener, "onLocationChanged", Config.fakeLocation(prov, engine))
+                            feedFake(listener, prov)
                         }
                     })
             }
@@ -261,10 +281,10 @@ class FakeLocHook : IXposedHookLoadPackage {
                     java.lang.Long::class.java, java.lang.Float::class.java, locListenerCls,
                     android.os.Looper::class.java,
                     object : XC_MethodHook() {
-                        override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
+                        override fun afterHookedMethod(p: XC_MethodHook.MethodHookParam) {
                             val listener = p.args[3]
                             val prov = p.args[0] as? String ?: "gps"
-                            XposedHelpers.callMethod(listener, "onLocationChanged", Config.fakeLocation(prov, engine))
+                            feedFake(listener, prov)
                         }
                     })
             }
@@ -274,10 +294,10 @@ class FakeLocHook : IXposedHookLoadPackage {
                     java.lang.Long::class.java, java.lang.Float::class.java,
                     java.util.concurrent.Executor::class.java, locListenerCls,
                     object : XC_MethodHook() {
-                        override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
+                        override fun afterHookedMethod(p: XC_MethodHook.MethodHookParam) {
                             val listener = p.args[4]
                             val prov = p.args[0] as? String ?: "gps"
-                            XposedHelpers.callMethod(listener, "onLocationChanged", Config.fakeLocation(prov, engine))
+                            feedFake(listener, prov)
                         }
                     })
             }
