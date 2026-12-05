@@ -36,6 +36,9 @@ jobs:
           if [ -d /tmp/aosp/hw-ifaces/gnss/aidl/aidl_api/current/generated ]; then
             INC="$INC -I/tmp/aosp/hw-ifaces/gnss/aidl/aidl_api/current/generated"
           fi
+          if [ -z "$(find $ANDROID_HOME/ndk -path "*toolchains/llvm/bin/clang++" 2>/dev/null)" ]; then
+            $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;26.1.10909125" || true
+          fi
           CLANG=$(find $ANDROID_HOME/ndk -path "*toolchains/llvm/bin/clang++" | head -1)
           NDKROOT=$(dirname $(dirname $(dirname $CLANG)))
           echo "using $CLANG"
