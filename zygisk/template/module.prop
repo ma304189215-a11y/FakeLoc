@@ -1,0 +1,6 @@
+id=fakelocz
+name=FakeLoc Zygisk
+version=0.1
+versionCode=1
+author=yg
+description=FakeLoc 独立 Zygisk 模块（阶段一：注入验证）

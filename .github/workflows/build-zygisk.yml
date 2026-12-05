@@ -1,0 +1,38 @@
+name: Build Zygisk Module
+
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install NDK and CMake
+        run: |
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          export ANDROID_SDK_ROOT=$ANDROID_HOME
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;26.1.10909125" "cmake;3.22.1"
+
+      - name: Build
+        run: |
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          cmake -B build -S zygisk/native \
+            -DCMAKE_TOOLCHAIN_FILE=$ANDROID_HOME/ndk/26.1.10909125/build/cmake/android.toolchain.cmake \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 \
+            -DMODULE_NAME=fakelocz -DDEBUG_SYMBOLS_PATH=/tmp/sym
+          cmake --build build -j
+
+      - name: Package module
+        run: |
+          mkdir -p out/zygisk
+          cp build/libfakelocz.so out/zygisk/arm64-v8a.so
+          cp zygisk/template/module.prop out/
+          echo '22.8430 108.3280 random' > out/config.txt
+          cd out && zip -r ../FakeLocZ.zip .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FakeLocZ-module
+          path: FakeLocZ.zip
