@@ -37,10 +37,11 @@ jobs:
             INC="$INC -I/tmp/aosp/hw-ifaces/gnss/aidl/aidl_api/current/generated"
           fi
           CLANG=$(find $ANDROID_HOME/ndk -path "*toolchains/llvm/bin/clang++" | head -1)
+          NDKROOT=$(dirname $(dirname $(dirname $CLANG)))
           echo "using $CLANG"
           $CLANG -shared -fPIC -std=c++17 -fno-exceptions -fno-rtti \
             -fvisibility=hidden -O2 \
-            -I$NDK/sysroot/usr/include/android \
+            -I$NDKROOT/sysroot/usr/include/android \
             $INC \
             hal/fake_gnss.cpp -o hal/libfake_gnss.so \
             -llog
