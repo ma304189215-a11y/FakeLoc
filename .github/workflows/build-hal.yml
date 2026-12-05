@@ -19,10 +19,10 @@ jobs:
         run: |
           mkdir -p /tmp/aosp
           # binder 头文件（checked-in，真实）
-          git clone --depth 1 --filter=blob:none --sparse https://github.com/aosp-mirror/platform_frameworks_native /tmp/aosp/frameworks-native
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/LineageOS/android_frameworks_native /tmp/aosp/frameworks-native
           cd /tmp/aosp/frameworks-native && git sparse-checkout set native/libs/binder/include
           # gnss AIDL 生成头（frozen API，可能 checked-in；拉不到就用仓库里手写的）
-          git clone --depth 1 --filter=blob:none --sparse https://github.com/aosp-mirror/platform_hardware_interfaces /tmp/aosp/hw-ifaces
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/LineageOS/android_hardware_interfaces /tmp/aosp/hw-ifaces
           cd /tmp/aosp/hw-ifaces && git sparse-checkout set gnss/aidl
           find /tmp/aosp -name "IF_Gnss.h" -o -name "GnssLocation.h" | head -5
           echo fetch-done
