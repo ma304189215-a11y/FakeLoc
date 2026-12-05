@@ -1,0 +1,57 @@
+name: Build FakeLoc HAL
+
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install NDK
+        run: |
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          export ANDROID_SDK_ROOT=$ANDROID_HOME
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;26.1.10909125"
+
+      - name: Fetch AOSP headers
+        run: |
+          mkdir -p /tmp/aosp
+          # binder 头文件（checked-in，真实）
+          git clone --depth 1 --filter=blob:none --sparse https://android.googlesource.com/frameworks/native /tmp/aosp/frameworks-native 2>/dev/null
+          cd /tmp/aosp/frameworks-native && git sparse-checkout set native/libs/binder/include 2>/dev/null
+          # gnss AIDL 生成头（frozen API，可能 checked-in）
+          git clone --depth 1 --filter=blob:none --sparse https://android.googlesource.com/hardware/interfaces /tmp/aosp/hw-ifaces 2>/dev/null
+          cd /tmp/aosp/hw-ifaces && git sparse-checkout set gnss 2>/dev/null
+          find /tmp/aosp -name "IF_Gnss.h" -o -name "GnssLocation.h" | head -5
+          echo fetch-done
+
+      - name: Build
+        run: |
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          NDK=$ANDROID_HOME/ndk/26.1.10909125
+          INC="-Ihal/headers -I/tmp/aosp/frameworks-native/native/libs/binder/include"
+          # 若 AOSP 有真实生成头，优先用
+          if [ -d /tmp/aosp/hw-ifaces/gnss/aidl/aidl_api/current/generated ]; then
+            INC="$INC -I/tmp/aosp/hw-ifaces/gnss/aidl/aidl_api/current/generated"
+          fi
+          $NDK/toolchains/llvm/bin/clang++ -shared -fPIC -std=c++17 -fno-exceptions -fno-rtti \
+            -fvisibility=hidden -O2 \
+            -I$NDK/sysroot/usr/include/android \
+            $INC \
+            hal/fake_gnss.cpp -o hal/libfake_gnss.so \
+            -llog
+
+      - name: Package module
+        run: |
+          mkdir -p out/zygisk
+          cp hal/libfake_gnss.so out/zygisk/android.hardware.gnss-aidl-impl-qti.so
+          cp zygisk/template/module.prop out/
+          echo '22.8430 108.3280 random' > out/config.txt
+          cd out && zip -r ../FakeLocHAL.zip .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FakeLocHAL-module
+          path: FakeLocHAL.zip
