@@ -63,6 +63,14 @@ class FakeLocHook : IXposedHookLoadPackage {
             setBase(Config.lat, Config.lon)
         }
 
+        try {
+        runAllHooks(lpp, cl, engine)
+        } catch (t: Throwable) {
+            android.util.Log.i("FakeLoc", "TOP LEVEL FAIL: " + t.message)
+        }
+    }
+
+    private fun runAllHooks(lpp: XC_LoadPackage.LoadPackageParam, cl: ClassLoader, engine: TrajectoryEngine) {
         // ================= L2：mock 标记抹除 =================
         XposedHelpers.findAndHookMethod("android.location.Location", cl, "isFromMockProvider",
             object : XC_MethodHook() {
@@ -195,6 +203,7 @@ class FakeLocHook : IXposedHookLoadPackage {
             })
 
         // ================= L3a：GnssStatus 卫星注入 =================
+        safeHook {
         XposedHelpers.findAndHookMethod("android.location.LocationManager", cl,
             "registerGnssStatusCallback",
             "android.location.GnssStatus\$Callback",
@@ -215,8 +224,10 @@ class FakeLocHook : IXposedHookLoadPackage {
                     p.result = true
                 }
             })
+        }
 
         // ================= L3b：GNSS 原始测量注入 =================
+        safeHook {
         XposedHelpers.findAndHookMethod("android.location.LocationManager", cl,
             "registerGnssMeasurementsCallback",
             "android.location.GnssMeasurementsEvent\$Callback",
@@ -237,8 +248,10 @@ class FakeLocHook : IXposedHookLoadPackage {
                     p.result = true
                 }
             })
+        }
 
         // ================= L3c：getCurrentLocation / getLastLocation 直接伪造 =================
+        safeHook {
         XposedHelpers.findAndHookMethod("android.location.LocationManager", cl,
             "getCurrentLocation", String::class.java,
             java.util.concurrent.Executor::class.java,
@@ -248,7 +261,9 @@ class FakeLocHook : IXposedHookLoadPackage {
                     p.result = Config.fakeLocation(p.args[0] as String, engine)
                 }
             })
+        }
 
+        safeHook {
         XposedHelpers.findAndHookMethod("android.location.LocationManager", cl,
             "getLastLocation", String::class.java,
             object : XC_MethodHook() {
@@ -256,6 +271,7 @@ class FakeLocHook : IXposedHookLoadPackage {
                     p.result = Config.fakeLocation(p.args[0] as String, engine)
                 }
             })
+        }
 
         // ================= L3d：requestLocationUpdates 持续定位（关键！）=================
         // 美团/高德定位 SDK 靠这个持续拿位置，不是 getLastLocation
@@ -326,5 +342,6 @@ class FakeLocHook : IXposedHookLoadPackage {
                     p.result = true
                 }
             })
+        }
     }
 }
