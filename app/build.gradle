@@ -19,6 +19,20 @@ android {
         viewBinding true
     }
 
+    signingConfigs {
+        fakeLoc {
+            storeFile file("../keystore/fakeloc.jks")
+            storePassword "fakeloc123"
+            keyAlias "fakeloc"
+            keyPassword "fakeloc123"
+        }
+    }
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.fakeLoc
+        }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
