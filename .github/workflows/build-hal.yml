@@ -36,10 +36,14 @@ jobs:
           if [ -d /tmp/aosp/hw-ifaces/gnss/aidl/aidl_api/current/generated ]; then
             INC="$INC -I/tmp/aosp/hw-ifaces/gnss/aidl/aidl_api/current/generated"
           fi
+          echo "SDK dirs:"; ls $ANDROID_HOME 2>/dev/null; ls $ANDROID_HOME/ndk 2>/dev/null
           if [ -z "$(find $ANDROID_HOME/ndk -path "*toolchains/llvm/bin/clang++" 2>/dev/null)" ]; then
-            $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;26.1.10909125" || true
+            echo "installing NDK..."
+            yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;26.1.10909125" 2>&1 | tail -3
+            ls $ANDROID_HOME/ndk 2>/dev/null
           fi
           CLANG=$(find $ANDROID_HOME/ndk -path "*toolchains/llvm/bin/clang++" | head -1)
+          echo "CLANG=[$CLANG]"
           NDKROOT=$(dirname $(dirname $(dirname $CLANG)))
           echo "using $CLANG"
           $CLANG -shared -fPIC -std=c++17 -fno-exceptions -fno-rtti \
