@@ -28,22 +28,29 @@ class FakeLocHook : IXposedHookLoadPackage {
             }
         }
 
-        val sharedEngine = TrajectoryEngine("random").apply {
-            setBase(Config.lat, Config.lon)
-        }
+        private var sharedEngine: TrajectoryEngine? = null
 
         fun feedFake(listener: Any, provider: String) {
             try {
+                if (sharedEngine == null) {
+                    sharedEngine = TrajectoryEngine(Config.mode).apply {
+                        setBase(Config.lat, Config.lon)
+                    }
+                    de.robv.android.xposed.XposedBridge.log("FakeLoc engine init at ${Config.lat},${Config.lon} mode=${Config.mode}")
+                }
+                val eng = sharedEngine!!
                 java.util.concurrent.Executors.newSingleThreadScheduledExecutor()
                     .scheduleAtFixedRate({
                         try {
-                            XposedHelpers.callMethod(listener, "onLocationChanged",
-                                Config.fakeLocation(provider, sharedEngine))
+                            val loc = Config.fakeLocation(provider, eng)
+                            XposedHelpers.callMethod(listener, "onLocationChanged", loc)
+                            de.robv.android.xposed.XposedBridge.log("FakeLoc feed ${loc.latitude},${loc.longitude}")
                         } catch (_: Throwable) {
                         }
                     }, 1, 2, java.util.concurrent.TimeUnit.SECONDS)
+                de.robv.android.xposed.XposedBridge.log("FakeLoc feedFake registered prov=$provider")
             } catch (t: Throwable) {
-                android.util.Log.i("FakeLoc", "feedFake fail: " + t.message)
+                de.robv.android.xposed.XposedBridge.log("FakeLoc feedFake fail: " + t.message)
             }
         }
     }
@@ -51,7 +58,7 @@ class FakeLocHook : IXposedHookLoadPackage {
     override fun handleLoadPackage(lpp: XC_LoadPackage.LoadPackageParam) {
         // 哨兵：hook 一旦在此 app 进程运行，写标记文件（取证用）
         try {
-            android.util.Log.i("FakeLoc", "HOOK_LOADED_IN=" + lpp.packageName)
+            de.robv.android.xposed.XposedBridge.log("FakeLoc HOOK_LOADED_IN=" + lpp.packageName)
         } catch (_: Exception) {
         }
         if (lpp.packageName == "com.yg.fakeloc") return
