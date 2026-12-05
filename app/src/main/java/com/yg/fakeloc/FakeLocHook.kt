@@ -160,54 +160,63 @@ class FakeLocHook : IXposedHookLoadPackage {
                 }
             })
 
-        // ================= L2：伪造基站 =================
-        XposedHelpers.findAndHookMethod(TelephonyManager::class.java, "getAllCellInfo",
-            object : XC_MethodHook() {
-                override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
-                    p.result = Config.fakeCellList()
-                }
-            })
-
-        XposedHelpers.findAndHookMethod(TelephonyManager::class.java, "getCellLocation",
-            object : XC_MethodHook() {
-                override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
-                    val cls = Class.forName("android.telephony.GsmCellLocation")
-                    val loc = cls.getDeclaredConstructor().newInstance()
-                    cls.getMethod("setLac", Int::class.java).invoke(loc, Config.tac)
-                    cls.getMethod("setCid", Int::class.java).invoke(loc, Config.ci)
-                    p.result = loc
-                }
-            })
-
-        // 邻接基站清空（防止真实邻区泄漏）
-        XposedHelpers.findAndHookMethod(TelephonyManager::class.java, "getNeighboringCellInfo",
-            object : XC_MethodHook() {
-                override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
-                    p.result = emptyList<Any>()
-                }
-            })
-
-        // ================= L2：伪造 WiFi =================
-        XposedHelpers.findAndHookMethod(WifiManager::class.java, "getScanResults",
-            object : XC_MethodHook() {
-                override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
-                    p.result = Config.fakeWifiList()
-                }
-            })
-
-        // WiFi 连接态信息（网络定位另一半）
-        XposedHelpers.findAndHookMethod(WifiInfo::class.java, "getBSSID",
-            object : XC_MethodHook() {
-                override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
-                    p.result = "AA:BB:CC:DD:EE:01"
-                }
-            })
-        XposedHelpers.findAndHookMethod(WifiInfo::class.java, "getSSID",
-            object : XC_MethodHook() {
-                override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
-                    p.result = "\"HomeWiFi-5G\""
-                }
-            })
+        // ================= L2：伪造基站/WiFi（开关控制，默认关） =================
+        // 人在南宁时用真实基站最安全；只有不在南宁、或拿到真 CI/TAC 时才开
+        if (Config.fakeCell) {
+            safeHook {
+                XposedHelpers.findAndHookMethod(TelephonyManager::class.java, "getAllCellInfo",
+                    object : XC_MethodHook() {
+                        override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
+                            p.result = Config.fakeCellList()
+                            de.robv.android.xposed.XposedBridge.log("FakeLoc cell hit ci=${Config.ci} tac=${Config.tac}")
+                        }
+                    })
+            }
+            safeHook {
+                XposedHelpers.findAndHookMethod(TelephonyManager::class.java, "getCellLocation",
+                    object : XC_MethodHook() {
+                        override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
+                            val cls = Class.forName("android.telephony.GsmCellLocation")
+                            val loc = cls.getDeclaredConstructor().newInstance()
+                            cls.getMethod("setLac", Int::class.java).invoke(loc, Config.tac)
+                            cls.getMethod("setCid", Int::class.java).invoke(loc, Config.ci)
+                            p.result = loc
+                        }
+                    })
+            }
+            safeHook {
+                XposedHelpers.findAndHookMethod(TelephonyManager::class.java, "getNeighboringCellInfo",
+                    object : XC_MethodHook() {
+                        override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
+                            p.result = emptyList<Any>()
+                        }
+                    })
+            }
+            safeHook {
+                XposedHelpers.findAndHookMethod(WifiManager::class.java, "getScanResults",
+                    object : XC_MethodHook() {
+                        override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
+                            p.result = Config.fakeWifiList()
+                        }
+                    })
+            }
+            safeHook {
+                XposedHelpers.findAndHookMethod(WifiInfo::class.java, "getBSSID",
+                    object : XC_MethodHook() {
+                        override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
+                            p.result = "AA:BB:CC:DD:EE:01"
+                        }
+                    })
+            }
+            safeHook {
+                XposedHelpers.findAndHookMethod(WifiInfo::class.java, "getSSID",
+                    object : XC_MethodHook() {
+                        override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
+                            p.result = "\"HomeWiFi-5G\""
+                        }
+                    })
+            }
+        }
 
         // ================= L3a：GnssStatus 卫星注入 =================
         safeHook {

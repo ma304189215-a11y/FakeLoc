@@ -26,6 +26,7 @@ class MainActivity : AppCompatActivity() {
         val etTac = findViewById<EditText>(R.id.etTac)
         val etMode = findViewById<EditText>(R.id.etMode)
         val sw = findViewById<Switch>(R.id.sw)
+        val swCell = findViewById<Switch>(R.id.swCell)
 
         // 回填已保存的配置（之前漏了，导致重新进入全是空的）
         val sp0 = getSharedPreferences("fake_loc", MODE_PRIVATE)
@@ -35,6 +36,7 @@ class MainActivity : AppCompatActivity() {
         etTac.setText(sp0.getInt("tac", 0).toString())
         etMode.setText(sp0.getString("mode", ""))
         sw.isChecked = sp0.getBoolean("enabled", false)
+        swCell.isChecked = sp0.getBoolean("fakeCell", false)
 
         findViewById<Button>(R.id.btnSave).setOnClickListener {
             val sp = getSharedPreferences("fake_loc", MODE_PRIVATE)
@@ -48,6 +50,7 @@ class MainActivity : AppCompatActivity() {
                 putString("mcc", "460")
                 putString("mnc", "00")
                 putInt("wifiCount", 3)
+                putBoolean("fakeCell", swCell.isChecked)
             }.commit()
 
             // 让其他进程（LSPosed hook）能读到

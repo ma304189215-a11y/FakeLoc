@@ -37,6 +37,7 @@ object Config {
         earfcn = p.getInt("earfcn", earfcn)
         nci = p.getLong("nci", nci)
         wifiCount = p.getInt("wifiCount", wifiCount)
+        fakeCell = p.getBoolean("fakeCell", fakeCell)
     }
 
     // ---- 伪造定位（供 getCurrentLocation / getLastLocation 用）----

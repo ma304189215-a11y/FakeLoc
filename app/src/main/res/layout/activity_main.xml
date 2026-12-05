@@ -55,6 +55,12 @@
         android:text="全局启用"
         android:layout_marginTop="8dp" />
 
+    <Switch
+        android:id="@+id/swCell"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="伪造基站/WiFi（默认关，需真CI）" />
+
     <Button
         android:id="@+id/btnSave"
         android:layout_width="match_parent"
