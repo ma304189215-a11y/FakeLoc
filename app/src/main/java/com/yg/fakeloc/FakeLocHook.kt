@@ -78,6 +78,24 @@ class FakeLocHook : IXposedHookLoadPackage {
     }
 
     private fun runAllHooks(lpp: XC_LoadPackage.LoadPackageParam, cl: ClassLoader, engine: TrajectoryEngine) {
+        // 探针：美团每次调 LocationManager 任何方法都打日志（定位路径取证）
+        safeHook {
+            val lmCl = Class.forName("android.location.LocationManager", false, cl)
+            for (m in lmCl.declaredMethods) {
+                if (m.name.startsWith("get") || m.name.startsWith("request")
+                    || m.name == "isProviderEnabled" || m.name == "getProviders") {
+                    try {
+                        XposedHelpers.findAndHookMethod(lmCl, m.name, *m.parameterTypes,
+                            object : XC_MethodHook() {
+                                override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
+                                    de.robv.android.xposed.XposedBridge.log("FakeLoc LM_CALL: " + p.method?.name + " args=" + p.args?.map { it?.javaClass?.simpleName })
+                                }
+                            })
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+        }
         // ================= L2：mock 标记抹除 =================
         XposedHelpers.findAndHookMethod("android.location.Location", cl, "isFromMockProvider",
             object : XC_MethodHook() {
