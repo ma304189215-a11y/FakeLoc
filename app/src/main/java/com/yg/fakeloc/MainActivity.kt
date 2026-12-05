@@ -27,6 +27,15 @@ class MainActivity : AppCompatActivity() {
         val etMode = findViewById<EditText>(R.id.etMode)
         val sw = findViewById<Switch>(R.id.sw)
 
+        // 回填已保存的配置（之前漏了，导致重新进入全是空的）
+        val sp0 = getSharedPreferences("fake_loc", MODE_PRIVATE)
+        etLat.setText(sp0.getString("lat", ""))
+        etLon.setText(sp0.getString("lon", ""))
+        etCi.setText(sp0.getInt("ci", 0).toString())
+        etTac.setText(sp0.getInt("tac", 0).toString())
+        etMode.setText(sp0.getString("mode", ""))
+        sw.isChecked = sp0.getBoolean("enabled", false)
+
         findViewById<Button>(R.id.btnSave).setOnClickListener {
             val sp = getSharedPreferences("fake_loc", MODE_PRIVATE)
             sp.edit().apply {
