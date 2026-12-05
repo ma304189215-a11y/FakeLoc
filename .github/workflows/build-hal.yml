@@ -8,62 +8,47 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install NDK
+      - name: All-in-one build
         run: |
+          set -e
           export ANDROID_HOME=/usr/local/lib/android/sdk
           export ANDROID_SDK_ROOT=$ANDROID_HOME
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;26.1.10909125"
+          # 1. NDK（用 runner 预装的 30，没有就装 26.1）
+          if [ ! -x "$ANDROID_HOME/ndk/30.0.16248370/toolchains/llvm/bin/clang++" ] && [ ! -x "$ANDROID_HOME/ndk/26.1.10909125/toolchains/llvm/bin/clang++" ]; then
+            yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;26.1.10909125" > /dev/null 2>&1 || true
+          fi
+          for d in $ANDROID_HOME/ndk/*/; do
+            if [ -x "$d/toolchains/llvm/bin/clang++" ]; then CLANG="$d/toolchains/llvm/bin/clang++"; break; fi
+          done
+          [ -n "$CLANG" ] || { echo "NO CLANG FOUND"; ls $ANDROID_HOME/ndk 2>/dev/null; exit 1; }
+          NDKROOT=$(dirname $(dirname $(dirname $CLANG)))
+          echo "CLANG=$CLANG NDKROOT=$NDKROOT"
 
-      - name: Fetch AOSP headers
-        run: |
+          # 2. AOSP 头文件（binder + gnss AIDL）
           mkdir -p /tmp/aosp
-          # binder 头文件（checked-in，真实）
           git clone --depth 1 --filter=blob:none --sparse https://github.com/LineageOS/android_frameworks_native /tmp/aosp/frameworks-native
-          cd /tmp/aosp/frameworks-native && git sparse-checkout set native/libs/binder/include
-          # gnss AIDL 生成头（frozen API，可能 checked-in；拉不到就用仓库里手写的）
+          cd /tmp/aosp/frameworks-native && git sparse-checkout set native/libs/binder/include && cd -
           git clone --depth 1 --filter=blob:none --sparse https://github.com/LineageOS/android_hardware_interfaces /tmp/aosp/hw-ifaces
-          cd /tmp/aosp/hw-ifaces && git sparse-checkout set gnss/aidl
-          find /tmp/aosp -name "IF_Gnss.h" -o -name "GnssLocation.h" | head -5
-          echo fetch-done
+          cd /tmp/aosp/hw-ifaces && git sparse-checkout set gnss/aidl && cd -
 
-      - name: Build
-        env:
-          ANDROID_HOME: /usr/local/lib/android/sdk
-        run: |
-          export ANDROID_HOME=/usr/local/lib/android/sdk
-          NDK=$ANDROID_HOME/ndk/26.1.10909125
+          # 3. 编译
           INC="-Ihal/headers -I/tmp/aosp/frameworks-native/native/libs/binder/include"
-          # 若 AOSP 有真实生成头，优先用
           if [ -d /tmp/aosp/hw-ifaces/gnss/aidl/aidl_api/current/generated ]; then
             INC="$INC -I/tmp/aosp/hw-ifaces/gnss/aidl/aidl_api/current/generated"
           fi
-          echo "SDK dirs:"; ls $ANDROID_HOME 2>/dev/null; ls $ANDROID_HOME/ndk 2>/dev/null
-          if [ -z "$(find $ANDROID_HOME/ndk -path "*toolchains/llvm/bin/clang++" 2>/dev/null)" ]; then
-            echo "installing NDK..."
-            yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;26.1.10909125" 2>&1 | tail -3
-            ls $ANDROID_HOME/ndk 2>/dev/null
-          fi
-          CLANG=$(find $ANDROID_HOME/ndk -path "*toolchains/llvm/bin/clang++" | head -1)
-          echo "CLANG=[$CLANG]"
-          NDKROOT=$(dirname $(dirname $(dirname $CLANG)))
-          echo "using $CLANG"
-          $CLANG -shared -fPIC -std=c++17 -fno-exceptions -fno-rtti \
-            -fvisibility=hidden -O2 \
+          $CLANG -shared -fPIC -std=c++17 -fno-exceptions -fno-rtti -fvisibility=hidden -O2 \
             -I$NDKROOT/sysroot/usr/include/android \
             $INC \
-            hal/fake_gnss.cpp -o hal/libfake_gnss.so \
-            -llog
+            hal/fake_gnss.cpp -o hal/libfake_gnss.so -llog
+          echo "BUILD OK"
 
-      - name: Package module
-        env:
-          ANDROID_HOME: /usr/local/lib/android/sdk
-        run: |
+          # 4. 打包 KSU 模块
           mkdir -p out/zygisk
           cp hal/libfake_gnss.so out/zygisk/android.hardware.gnss-aidl-impl-qti.so
           cp zygisk/template/module.prop out/
           echo '22.8430 108.3280 random' > out/config.txt
           cd out && zip -r ../FakeLocHAL.zip .
+        shell: bash
 
       - uses: actions/upload-artifact@v4
         with:
