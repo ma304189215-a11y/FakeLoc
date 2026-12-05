@@ -11,7 +11,6 @@
 #include <android/hardware/gnss/GnssMeasurementsEvent.h>
 #include <android/hardware/gnss/GnssClock.h>
 #include <android/hardware/gnss/GnssMeasurement.h>
-#include <android/binder_ndk/BnSerializable.h>
 #include <android/binder_auto_utils.h>
 #include <log/log.h>
 #include <thread>
