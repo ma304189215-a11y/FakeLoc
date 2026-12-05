@@ -20,6 +20,7 @@ object Config {
     var earfcn = 3500         // EARFCN
     var nci = 123456789L      // 5G NR 时用
     var wifiCount = 3         // 伪造 WiFi 数量
+    var fakeCell = false        // 是否伪造基站/WiFi（默认关）
 
     // ---- 读取 UI 写入的配置 ----
     fun reloadPrefs() {
