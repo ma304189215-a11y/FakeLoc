@@ -6,11 +6,13 @@ import android.widget.EditText
 import android.widget.Switch
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import de.robv.android.xposed.XSharedPreferences
 import java.io.File
 
 /**
- * 配置界面：写完 XSharedPreferences 并开放跨进程读权限
+ * 配置界面：用标准 SharedPreferences 写配置（不依赖 Xposed 类，
+ * 模块自己的进程里没有 XposedBridge，直接用系统 API）
+ * 文件位置不变：/data/data/com.yg.fakeloc/shared_prefs/fake_loc.xml
+ * Hook 那边用 XSharedPreferences 跨进程读同一个文件
  */
 class MainActivity : AppCompatActivity() {
 
@@ -26,8 +28,8 @@ class MainActivity : AppCompatActivity() {
         val sw = findViewById<Switch>(R.id.sw)
 
         findViewById<Button>(R.id.btnSave).setOnClickListener {
-            val p = XSharedPreferences(this.packageName, "fake_loc")
-            p.edit().apply {
+            val sp = getSharedPreferences("fake_loc", MODE_PRIVATE)
+            sp.edit().apply {
                 putBoolean("enabled", sw.isChecked)
                 putString("lat", etLat.text.toString().ifBlank { Config.lat.toString() })
                 putString("lon", etLon.text.toString().ifBlank { Config.lon.toString() })
@@ -39,11 +41,11 @@ class MainActivity : AppCompatActivity() {
                 putInt("wifiCount", 3)
             }.commit()
 
-            // XSharedPreferences 跨进程读需要文件可读
+            // 让其他进程（LSPosed hook）能读到
             File("/data/data/$packageName/shared_prefs/fake_loc.xml")
                 .setReadable(true, false)
 
-            Toast.makeText(this, "已保存，强制停止目标 app 后生效", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "已保存，强制停止美团众包后生效", Toast.LENGTH_LONG).show()
         }
     }
 }
