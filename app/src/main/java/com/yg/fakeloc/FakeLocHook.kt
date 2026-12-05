@@ -21,10 +21,18 @@ import java.util.concurrent.Executors
  */
 class FakeLocHook : IXposedHookLoadPackage {
 
+    companion object {
+        inline fun safeHook(block: () -> Unit) {
+            try { block() } catch (t: Throwable) {
+                android.util.Log.i("FakeLoc", "hook skip: " + t.message)
+            }
+        }
+    }
+
     override fun handleLoadPackage(lpp: XC_LoadPackage.LoadPackageParam) {
         // 哨兵：hook 一旦在此 app 进程运行，写标记文件（取证用）
         try {
-            java.io.File("/data/local/tmp/fakeloc_loaded_" + lpp.packageName).writeText("loaded at ${System.currentTimeMillis()}")
+            android.util.Log.i("FakeLoc", "HOOK_LOADED_IN=" + lpp.packageName)
         } catch (_: Exception) {
         }
         if (lpp.packageName == "com.yg.fakeloc") return
@@ -229,6 +237,51 @@ class FakeLocHook : IXposedHookLoadPackage {
                     p.result = Config.fakeLocation(p.args[0] as String, engine)
                 }
             })
+
+        // ================= L3d：requestLocationUpdates 持续定位（关键！）=================
+        // 美团/高德定位 SDK 靠这个持续拿位置，不是 getLastLocation
+        val locListenerCls = "android.location.LocationListener"
+        val ll = try { Class.forName(locListenerCls, false, cl) } catch (_: Exception) { null }
+        if (ll != null) {
+            safeHook {
+                XposedHelpers.findAndHookMethod("android.location.LocationManager", cl,
+                    "requestLocationUpdates", String::class.java,
+                    java.lang.Long::class.java, java.lang.Float::class.java, locListenerCls,
+                    object : XC_MethodHook() {
+                        override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
+                            val listener = p.args[3]
+                            val prov = p.args[0] as? String ?: "gps"
+                            XposedHelpers.callMethod(listener, "onLocationChanged", Config.fakeLocation(prov, engine))
+                        }
+                    })
+            }
+            safeHook {
+                XposedHelpers.findAndHookMethod("android.location.LocationManager", cl,
+                    "requestLocationUpdates", String::class.java,
+                    java.lang.Long::class.java, java.lang.Float::class.java, locListenerCls,
+                    android.os.Looper::class.java,
+                    object : XC_MethodHook() {
+                        override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
+                            val listener = p.args[3]
+                            val prov = p.args[0] as? String ?: "gps"
+                            XposedHelpers.callMethod(listener, "onLocationChanged", Config.fakeLocation(prov, engine))
+                        }
+                    })
+            }
+            safeHook {
+                XposedHelpers.findAndHookMethod("android.location.LocationManager", cl,
+                    "requestLocationUpdates", String::class.java,
+                    java.lang.Long::class.java, java.lang.Float::class.java,
+                    java.util.concurrent.Executor::class.java, locListenerCls,
+                    object : XC_MethodHook() {
+                        override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
+                            val listener = p.args[4]
+                            val prov = p.args[0] as? String ?: "gps"
+                            XposedHelpers.callMethod(listener, "onLocationChanged", Config.fakeLocation(prov, engine))
+                        }
+                    })
+            }
+        }
 
         // ================= L4：传感器融合伪造 =================
         XposedHelpers.findAndHookMethod("android.hardware.SystemSensorManager", cl,
