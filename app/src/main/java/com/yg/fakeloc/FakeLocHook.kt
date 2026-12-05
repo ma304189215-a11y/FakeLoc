@@ -22,6 +22,11 @@ import java.util.concurrent.Executors
 class FakeLocHook : IXposedHookLoadPackage {
 
     override fun handleLoadPackage(lpp: XC_LoadPackage.LoadPackageParam) {
+        // 哨兵：hook 一旦在此 app 进程运行，写标记文件（取证用）
+        try {
+            java.io.File("/data/local/tmp/fakeloc_loaded_" + lpp.packageName).writeText("loaded at ${System.currentTimeMillis()}")
+        } catch (_: Exception) {
+        }
         if (lpp.packageName == "com.yg.fakeloc") return
         Config.reloadPrefs()
         if (!Config.enabled) return
