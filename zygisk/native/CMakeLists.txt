@@ -13,6 +13,6 @@ set(CXX_FLAGS "${CXX_FLAGS} -fno-exceptions -fno-rtti -fvisibility=hidden -fvisi
 
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${CXX_FLAGS}")
 
-add_library(${MODULE_NAME} SHARED example.cpp)
+add_library(${MODULE_NAME} SHARED fakeloc.cpp)
 target_link_libraries(${MODULE_NAME} PRIVATE log)
 strip_and_move(${MODULE_NAME})
