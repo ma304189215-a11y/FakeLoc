@@ -36,7 +36,9 @@ jobs:
           if [ -d /tmp/aosp/hw-ifaces/gnss/aidl/aidl_api/current/generated ]; then
             INC="$INC -I/tmp/aosp/hw-ifaces/gnss/aidl/aidl_api/current/generated"
           fi
-          $NDK/toolchains/llvm/bin/clang++ -shared -fPIC -std=c++17 -fno-exceptions -fno-rtti \
+          CLANG=$(find $ANDROID_HOME/ndk -path "*toolchains/llvm/bin/clang++" | head -1)
+          echo "using $CLANG"
+          $CLANG -shared -fPIC -std=c++17 -fno-exceptions -fno-rtti \
             -fvisibility=hidden -O2 \
             -I$NDK/sysroot/usr/include/android \
             $INC \
