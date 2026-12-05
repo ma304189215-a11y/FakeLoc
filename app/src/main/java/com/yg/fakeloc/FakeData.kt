@@ -1,22 +1,33 @@
 package com.yg.fakeloc
 
-import android.hardware.location.GnssClock
-import android.hardware.location.GnssMeasurement
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorManager
-import android.location.GnssMeasurementsEvent
-import android.location.GnssStatus
 import android.os.SystemClock
 import kotlin.math.*
 
 /**
- * 假数据生成器：
- *  - buildGnssStatus：卫星星座（6 GPS + 2 GLONASS + 2 北斗，CN0/仰角/方位角合理分布）
+ * 假数据生成器（全部反射构造，规避类可见性问题）：
+ *  - buildGnssStatus：卫星星座（6 GPS + 2 GLONASS + 2 北斗）
  *  - buildMeasurementsEvent：GNSS 原始测量（深度检测防线）
  *  - buildSensorEvent：传感器数据，和伪造轨迹严格自洽
  */
 object FakeData {
+
+    private fun setField(target: Any, name: String, value: Any?) {
+        try {
+            target.javaClass.getDeclaredField(name).apply {
+                isAccessible = true
+                set(target, value)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun newInstance(className: String): Any {
+        val cl = Any::class.java.classLoader
+        return Class.forName(className, true, cl).getDeclaredConstructor().newInstance()
+    }
 
     // ================= 卫星星座 =================
     fun buildGnssStatus(cl: ClassLoader): Any {
@@ -37,20 +48,20 @@ object FakeData {
         for (i in 0 until n) {
             val (svid, c, _) = sats[i]
             svFlags[i] = svid or 0x0100 or 0x0200   // ephemeris | almanac
-            cn0[i] = 38f + rnd.nextFloat() * 12f    // 38~50 dB-Hz
-            elev[i] = 15f + rnd.nextFloat() * 70f   // 仰角 15~85
+            cn0[i] = 38f + rnd.nextFloat() * 12f     // 38~50 dB-Hz
+            elev[i] = 15f + rnd.nextFloat() * 70f    // 仰角 15~85
             azim[i] = rnd.nextFloat() * 360f
             constel[i] = c
         }
         // API 31+ 六参构造，旧版五参，反射兜底
         return try {
-            GnssStatus::class.java.getConstructor(
-                int::class.java, IntArray::class.java, FloatArray::class.java,
+            Class.forName("android.location.GnssStatus", true, cl).getConstructor(
+                Int::class.java, IntArray::class.java, FloatArray::class.java,
                 FloatArray::class.java, FloatArray::class.java, IntArray::class.java
             ).newInstance(n, svFlags, cn0, elev, azim, constel)
         } catch (_: Exception) {
-            GnssStatus::class.java.getConstructor(
-                int::class.java, IntArray::class.java, FloatArray::class.java,
+            Class.forName("android.location.GnssStatus", true, cl).getConstructor(
+                Int::class.java, IntArray::class.java, FloatArray::class.java,
                 FloatArray::class.java, FloatArray::class.java
             ).newInstance(n, svFlags, cn0, elev, azim)
         }
@@ -59,31 +70,33 @@ object FakeData {
     // ================= GNSS 原始测量 =================
     fun buildMeasurementsEvent(cl: ClassLoader): Any {
         val nowNs = SystemClock.elapsedRealtimeNanos()
-        val m = GnssMeasurement()
+        val m = newInstance("android.hardware.location.GnssMeasurement")
         setField(m, "mSvid", 24)
         setField(m, "mTimeOffsetNanos", 0.0)
         setField(m, "mState", 1)                                  // TOW 已解码
         setField(m, "mReceivedSvTimeNanos", nowNs - 0.07e9)       // 伪距 ~0.07 光程
-        setField(m, "mReceivedSvTimeUncertaintyNanos", 1_000_000L)
+        setField(m, "mReceivedSvTimeUncertaintyNanos", 1000000L)
         setField(m, "mPseudorangeRateMetersPerSecond", 0.0)
         setField(m, "mPseudorangeRateUncertaintyMetersPerSecond", 0.01)
         setField(m, "mAccumulatedDeltaRangeState", 0)
         setField(m, "mAccumulatedDeltaRangeMeters", 0.0)
         setField(m, "mCarrierFrequencyHz", 1575.42e6)
         setField(m, "mMultipathIndicator", 0)
-        setField(m, "mSnr", 38f + Math.random() * 10f)
+        setField(m, "mSnr", (38f + Math.random() * 10f).toFloat())
         setField(m, "mConstellationType", 1)
         setField(m, "mCarrierToNoiseDbHz", 42f)
         setField(m, "mBasebandCn0DbHz", 42f)
 
-        val clock = GnssClock()
+        val clock = newInstance("android.hardware.location.GnssClock")
         setField(clock, "mLeapSecond", 18)
         setField(clock, "mTimeNs", nowNs)
-        setField(clock, "mFullBiasNs", -1.2e9.toLong())
-        setField(clock, "mBiasNs", 1.2e6)
+        setField(clock, "mFullBiasNs", -1200000000L)
+        setField(clock, "mBiasNs", 1200000000.0)
 
-        val ctor = GnssMeasurementsEvent::class.java.getConstructor(
-            GnssClock::class.java, Array<GnssMeasurement>::class.java
+        val eventClass = Class.forName("android.location.GnssMeasurementsEvent", true, cl)
+        val ctor = eventClass.getConstructor(
+            Class.forName("android.hardware.location.GnssClock", true, cl),
+            Array<Any>::class.java
         )
         return ctor.newInstance(clock, arrayOf(m))
     }
@@ -93,8 +106,7 @@ object FakeData {
     private val gravityDevice = floatArrayOf(1.2f, -0.8f, 9.75f)
 
     fun buildSensorEvent(sensor: Sensor, engine: TrajectoryEngine): SensorEvent {
-        val cl = Any::class.java.classLoader
-        val ev = Class.forName("android.hardware.SensorEvent", true, cl)
+        val ev = Class.forName("android.hardware.SensorEvent", true, Any::class.java.classLoader)
             .getDeclaredConstructor().newInstance() as SensorEvent
         setField(ev, "accuracy", SensorManager.SENSOR_STATUS_ACCURACY_HIGH)
         setField(ev, "sensor", sensor)
@@ -105,17 +117,17 @@ object FakeData {
                 val t = SystemClock.elapsedRealtimeNanos() / 1e9
                 val step = 0.4f * sin(2 * PI * t * 2).toFloat()
                 setField(ev, "values", floatArrayOf(
-                    gravityDevice[0] + step + (Math.random() - 0.5) * 0.15f,
-                    gravityDevice[1] + (Math.random() - 0.5) * 0.15f,
-                    gravityDevice[2] + step * 0.3f + (Math.random() - 0.5) * 0.15f
+                    (gravityDevice[0] + step + (Math.random() - 0.5) * 0.15).toFloat(),
+                    (gravityDevice[1] + (Math.random() - 0.5) * 0.15).toFloat(),
+                    (gravityDevice[2] + step * 0.3 + (Math.random() - 0.5) * 0.15).toFloat()
                 ))
             }
             Sensor.TYPE_GYROSCOPE -> {
                 val dh = engine.lastHeadingDelta() * PI / 180
                 setField(ev, "values", floatArrayOf(
-                    (Math.random() - 0.5) * 0.02f,
-                    (Math.random() - 0.5) * 0.02f,
-                    dh.toFloat() + (Math.random() - 0.5) * 0.02f
+                    ((Math.random() - 0.5) * 0.02).toFloat(),
+                    ((Math.random() - 0.5) * 0.02).toFloat(),
+                    (dh + (Math.random() - 0.5) * 0.02).toFloat()
                 ))
             }
             Sensor.TYPE_ROTATION_VECTOR, Sensor.TYPE_GAME_ROTATION_VECTOR -> {
@@ -125,23 +137,13 @@ object FakeData {
             }
             Sensor.TYPE_LINEAR_ACCELERATION -> {
                 setField(ev, "values", floatArrayOf(
-                    (Math.random() - 0.5) * 0.2f,
-                    (Math.random() - 0.5) * 0.2f,
-                    (Math.random() - 0.5) * 0.2f
+                    ((Math.random() - 0.5) * 0.2).toFloat(),
+                    ((Math.random() - 0.5) * 0.2).toFloat(),
+                    ((Math.random() - 0.5) * 0.2).toFloat()
                 ))
             }
             Sensor.TYPE_GRAVITY -> setField(ev, "values", gravityDevice.clone())
         }
         return ev
-    }
-
-    private fun setField(target: Any, name: String, value: Any?) {
-        try {
-            target.javaClass.getDeclaredField(name).apply {
-                isAccessible = true
-                set(target, value)
-            }
-        } catch (_: Exception) {
-        }
     }
 }

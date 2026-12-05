@@ -26,8 +26,8 @@ object Config {
         val p = XSharedPreferences("com.yg.fakeloc", "fake_loc")
         p.reload()
         enabled = p.getBoolean("enabled", false)
-        lat = p.getString("lat", lat.toString()).toDouble()
-        lon = p.getString("lon", lon.toString()).toDouble()
+        lat = p.getString("lat", lat.toString())!!.toDouble()
+        lon = p.getString("lon", lon.toString())!!.toDouble()
         mode = p.getString("mode", mode)!!
         mcc = p.getString("mcc", mcc)!!
         mnc = p.getString("mnc", mnc)!!
@@ -80,16 +80,14 @@ object Config {
     fun fakeWifiList(): List<ScanResult> {
         val list = mutableListOf<ScanResult>()
         repeat(wifiCount.coerceIn(1, 8)) { i ->
-            list.add(
-                ScanResult(
-                    "WiFi-$i",
-                    "AA:BB:CC:DD:EE:${i.toString(16).padStart(2, '0').uppercase()}",
-                    "[WPA2-PSK-CCMP][ESS]",
-                    (-40 - i * 5).toInt(),
-                    5180 + i * 5,
-                    System.currentTimeMillis()
-                )
-            )
+            val r = ScanResult()
+            setField(r, "SSID", "WiFi-$i")
+            setField(r, "BSSID", "AA:BB:CC:DD:EE:${i.toString(16).padStart(2, '0').uppercase()}")
+            setField(r, "caps", "[WPA2-PSK-CCMP][ESS]")
+            setField(r, "level", (-40 - i * 5))
+            setField(r, "frequency", 5180 + i * 5)
+            setField(r, "timestamp", System.currentTimeMillis())
+            list.add(r)
         }
         return list
     }

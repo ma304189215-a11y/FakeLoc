@@ -68,7 +68,7 @@ class FakeLocHook : IXposedHookLoadPackage {
             "com.topjohnwu.magisk"
         )
         XposedHelpers.findAndHookMethod("android.app.ApplicationPackageManager", cl,
-            "getInstalledPackages", int::class.java,
+            "getInstalledPackages", Int::class.java,
             object : XC_MethodHook() {
                 override fun afterHookedMethod(p: XC_MethodHook.MethodHookParam) {
                     val list = p.result as? List<*> ?: return
@@ -85,7 +85,7 @@ class FakeLocHook : IXposedHookLoadPackage {
                 }
             })
         XposedHelpers.findAndHookMethod("android.app.ApplicationPackageManager", cl,
-            "getInstalledApplications", int::class.java,
+            "getInstalledApplications", Int::class.java,
             object : XC_MethodHook() {
                 override fun afterHookedMethod(p: XC_MethodHook.MethodHookParam) {
                     val list = p.result as? List<*> ?: return
@@ -102,7 +102,7 @@ class FakeLocHook : IXposedHookLoadPackage {
                 }
             })
         XposedHelpers.findAndHookMethod("android.app.ApplicationPackageManager", cl,
-            "getPackageInfo", String::class.java, int::class.java,
+            "getPackageInfo", String::class.java, Int::class.java,
             object : XC_MethodHook() {
                 override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
                     val pkg = p.args[0] as? String
@@ -227,7 +227,7 @@ class FakeLocHook : IXposedHookLoadPackage {
         XposedHelpers.findAndHookMethod("android.hardware.SystemSensorManager", cl,
             "registerListener",
             "android.hardware.SensorEventListener", Sensor::class.java,
-            int::class.java, int::class.java,
+            Int::class.java, Int::class.java,
             java.util.concurrent.Executor::class.java,
             object : XC_MethodHook() {
                 override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
