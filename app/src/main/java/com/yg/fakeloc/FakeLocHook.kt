@@ -4,7 +4,6 @@ import android.hardware.Sensor
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.SystemClock
-import android.telephony.GsmCellLocation
 import android.telephony.TelephonyManager
 import de.robv.android.xposed.IXposedHookLoadPackage
 import de.robv.android.xposed.XC_MethodHook
@@ -43,7 +42,7 @@ class FakeLocHook : IXposedHookLoadPackage {
         // ================= L2b：抹「模拟位置」设置项 =================
         // 美团众包读 Settings.Secure 的 mock_location / mock_location_app，
         // 检测到就弹「模拟位置已开启，请关闭」拦截框
-        XposedHelpers.findAndHookMethod("android.provider.Settings$Secure", cl,
+        XposedHelpers.findAndHookMethod("android.provider.Settings\$Secure", cl,
             "getString", android.content.ContentResolver::class.java, String::class.java,
             object : XC_MethodHook() {
                 override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
@@ -51,7 +50,7 @@ class FakeLocHook : IXposedHookLoadPackage {
                     if (key == "mock_location" || key == "mock_location_app") p.result = null
                 }
             })
-        XposedHelpers.findAndHookMethod("android.provider.Settings$Secure", cl,
+        XposedHelpers.findAndHookMethod("android.provider.Settings\$Secure", cl,
             "getInt", android.content.ContentResolver::class.java, String::class.java,
             object : XC_MethodHook() {
                 override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
@@ -74,11 +73,12 @@ class FakeLocHook : IXposedHookLoadPackage {
                     val list = p.result as? List<*> ?: return
                     val filtered = mutableListOf<Any>()
                     for (item in list) {
+                        val it = item ?: continue
                         try {
-                            val pkg = item.javaClass.getDeclaredField("packageName").get(item) as? String
-                            if (pkg !in HIDDEN) filtered.add(item)
+                            val pkg = it.javaClass.getDeclaredField("packageName").get(it) as? String
+                            if (pkg !in HIDDEN) filtered.add(it)
                         } catch (_: Exception) {
-                            filtered.add(item)
+                            filtered.add(it)
                         }
                     }
                     p.result = filtered
@@ -91,11 +91,12 @@ class FakeLocHook : IXposedHookLoadPackage {
                     val list = p.result as? List<*> ?: return
                     val filtered = mutableListOf<Any>()
                     for (item in list) {
+                        val it = item ?: continue
                         try {
-                            val pkg = item.javaClass.getDeclaredField("packageName").get(item) as? String
-                            if (pkg !in HIDDEN) filtered.add(item)
+                            val pkg = it.javaClass.getDeclaredField("packageName").get(it) as? String
+                            if (pkg !in HIDDEN) filtered.add(it)
                         } catch (_: Exception) {
-                            filtered.add(item)
+                            filtered.add(it)
                         }
                     }
                     p.result = filtered
@@ -123,10 +124,11 @@ class FakeLocHook : IXposedHookLoadPackage {
         XposedHelpers.findAndHookMethod(TelephonyManager::class.java, "getCellLocation",
             object : XC_MethodHook() {
                 override fun beforeHookedMethod(p: XC_MethodHook.MethodHookParam) {
-                    p.result = GsmCellLocation().apply {
-                        setLac(Config.tac)
-                        setCid(Config.ci)
-                    }
+                    val cls = Class.forName("android.telephony.GsmCellLocation")
+                    val loc = cls.getDeclaredConstructor().newInstance()
+                    cls.getMethod("setLac", Int::class.java).invoke(loc, Config.tac)
+                    cls.getMethod("setCid", Int::class.java).invoke(loc, Config.ci)
+                    p.result = loc
                 }
             })
 
@@ -163,7 +165,7 @@ class FakeLocHook : IXposedHookLoadPackage {
         // ================= L3a：GnssStatus 卫星注入 =================
         XposedHelpers.findAndHookMethod("android.location.LocationManager", cl,
             "registerGnssStatusCallback",
-            "android.location.GnssStatus$Callback",
+            "android.location.GnssStatus\$Callback",
             java.util.concurrent.Executor::class.java,
             Array<Any>::class.java,
             object : XC_MethodHook() {
@@ -185,7 +187,7 @@ class FakeLocHook : IXposedHookLoadPackage {
         // ================= L3b：GNSS 原始测量注入 =================
         XposedHelpers.findAndHookMethod("android.location.LocationManager", cl,
             "registerGnssMeasurementsCallback",
-            "android.location.GnssMeasurementsEvent$Callback",
+            "android.location.GnssMeasurementsEvent\$Callback",
             java.util.concurrent.Executor::class.java,
             Array<Any>::class.java,
             object : XC_MethodHook() {
