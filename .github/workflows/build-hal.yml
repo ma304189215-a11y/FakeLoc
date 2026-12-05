@@ -28,6 +28,8 @@ jobs:
           echo fetch-done
 
       - name: Build
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
           export ANDROID_HOME=/usr/local/lib/android/sdk
           NDK=$ANDROID_HOME/ndk/26.1.10909125
@@ -54,6 +56,8 @@ jobs:
             -llog
 
       - name: Package module
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
           mkdir -p out/zygisk
           cp hal/libfake_gnss.so out/zygisk/android.hardware.gnss-aidl-impl-qti.so
