@@ -3,6 +3,7 @@
 // 阶段二：接 ART hook 引擎（pine/LSPlant）hook 定位 API
 
 #include <cstring>
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <unistd.h>
@@ -12,7 +13,17 @@
 #include "zygisk.hpp"
 
 #define TAG "FakeLocZ"
-#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
+#define LOG_FILE "/data/local/tmp/fakelocz.log"
+static void fileLog(const char *fmt, ...) {
+    FILE *f = fopen(LOG_FILE, "a");
+    if (!f) return;
+    va_list ap; va_start(ap, fmt);
+    vfprintf(f, fmt, ap);
+    va_end(ap);
+    fputc('\n', f);
+    fclose(f);
+}
+#define LOGI(...) do { __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__); fileLog(__VA_ARGS__); } while(0)
 
 static const char *TARGET_PKG = "com.sankuai.meituan.dispatch.crowdsource";
 static const char *CONFIG_PATH = "/data/adb/modules/fakelocz/config.txt";
